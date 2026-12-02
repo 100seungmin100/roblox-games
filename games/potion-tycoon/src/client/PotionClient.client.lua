@@ -95,6 +95,35 @@ local coinLabel = label({
 	Text = "💰 0",
 	Parent = top,
 })
+local coinScale = new("UIScale", { Parent = coinLabel })
+local lastCoins = nil
+
+-- 코인이 늘면 코인 표시가 통통 튀고 "+N" 이 떠오름
+local function coinPop(gain)
+	coinScale.Scale = 1.25
+	TweenService:Create(coinScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local pop = label({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, math.random(-60, 60), 0, 40),
+		Size = UDim2.fromOffset(200, 30),
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = COLORS.gold,
+		TextStrokeTransparency = 0.3,
+		Text = "+" .. Util.formatNumber(gain),
+		ZIndex = 5,
+		Parent = top,
+	})
+	local tw = TweenService:Create(
+		pop,
+		TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = pop.Position + UDim2.fromOffset(0, 70), TextTransparency = 1, TextStrokeTransparency = 1 }
+	)
+	tw:Play()
+	tw.Completed:Connect(function()
+		pop:Destroy()
+	end)
+end
+
 local eventLabel = label({
 	Size = UDim2.new(1, -20, 0, 22),
 	Position = UDim2.fromOffset(10, 46),
@@ -128,6 +157,7 @@ local KIND_COLORS = {
 	harvest = Color3.fromRGB(40, 110, 60),
 	brew = Color3.fromRGB(90, 60, 150),
 	quest = Color3.fromRGB(40, 120, 150),
+	crit = Color3.fromRGB(200, 120, 20),
 }
 
 local function toast(text, kind)
@@ -813,11 +843,47 @@ end)
 Remotes:WaitForChild("State").OnClientEvent:Connect(function(s)
 	state = s
 	coinLabel.Text = "💰 " .. Util.formatNumber(s.coins)
+	if lastCoins and s.coins > lastCoins then
+		coinPop(s.coins - lastCoins)
+	end
+	lastCoins = s.coins
 	render()
 end)
 
+-- 화면 가운데에 크게 튀어나오는 글자 (대박 제조 등)
+local function burst(text, color)
+	local l = label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.32),
+		Size = UDim2.fromOffset(520, 70),
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = color,
+		TextStrokeTransparency = 0,
+		Text = text,
+		ZIndex = 20,
+		Parent = gui,
+	})
+	local sc = new("UIScale", { Scale = 0.3, Parent = l })
+	TweenService:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	task.delay(1.2, function()
+		local tw = TweenService:Create(
+			l,
+			TweenInfo.new(0.5),
+			{ TextTransparency = 1, TextStrokeTransparency = 1, Position = UDim2.fromScale(0.5, 0.26) }
+		)
+		tw:Play()
+		tw.Completed:Wait()
+		l:Destroy()
+	end)
+end
+
 Remotes:WaitForChild("Notify").OnClientEvent:Connect(function(text, kind)
 	toast(text, kind)
+	if kind == "crit" then
+		burst(text, COLORS.gold)
+	elseif kind == "quest" and string.find(text, "퀘스트 완료", 1, true) then
+		burst("📜 퀘스트 완료!", Color3.fromRGB(120, 220, 255))
+	end
 end)
 
 Remotes:WaitForChild("OpenUI").OnClientEvent:Connect(function(name)

@@ -84,6 +84,20 @@ function Util.brewableCount(data, recipe)
 	return count
 end
 
+-- 대박 제조 확률 (0 ~ maxChance)
+function Util.critChance(data)
+	local c = Config.CritBrew
+	return math.min(c.maxChance, c.baseChance + c.perLevel * Util.level(data, "LuckyLadle"))
+end
+
+-- roll 은 0 이상 1 미만의 난수. 대박이면 늘어난 개수, 아니면 원래 개수와 false
+function Util.critBrewCount(data, count, roll)
+	if roll < Util.critChance(data) then
+		return count * Config.CritBrew.multiplier, true
+	end
+	return count, false
+end
+
 function Util.brewTime(data, recipe, passes)
 	local t = recipe.time * (1 - 0.06 * Util.level(data, "BrewSpeed"))
 	if passes and passes.FastBrew then

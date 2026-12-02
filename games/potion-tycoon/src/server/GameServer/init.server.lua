@@ -125,8 +125,9 @@ local function updateOverhead(player)
 	if not gui then
 		gui = Instance.new("BillboardGui")
 		gui.Name = "PotionTitle"
-		gui.Size = UDim2.fromOffset(200, 40)
-		gui.StudsOffset = Vector3.new(0, 2.6, 0)
+		-- 스터드 단위 크기 : 멀어지면 같이 작아져서 먼 곳에서 화면을 가리지 않음
+		gui.Size = UDim2.fromScale(6, 1.1)
+		gui.StudsOffset = Vector3.new(0, 2.4, 0)
 		gui.MaxDistance = 80
 		local l = Instance.new("TextLabel")
 		l.Name = "Label"
@@ -406,6 +407,8 @@ local function harvest(player, ingId, isAuto)
 	end
 end
 
+local critRng = Random.new()
+
 local function finishBrew(player, slot)
 	local s = sessions[player]
 	local brew = s and s.brews[slot]
@@ -414,7 +417,16 @@ local function finishBrew(player, slot)
 	end
 	s.brews[slot] = nil
 	local recipe = Config.RecipeById[brew.recipeId]
-	s.data.potions[brew.recipeId] = (s.data.potions[brew.recipeId] or 0) + brew.count
+	local count, crit = Util.critBrewCount(s.data, brew.count, critRng:NextNumber())
+	brew.count = count
+	s.data.potions[brew.recipeId] = (s.data.potions[brew.recipeId] or 0) + count
+	if crit and s.plot then
+		local c = s.plot.cauldrons[slot]
+		if c and c.emitter then
+			c.emitter.Color = ColorSequence.new(Color3.fromRGB(255, 215, 80))
+			c.emitter:Emit(60)
+		end
+	end
 	local firstTime = not s.data.discovered[brew.recipeId]
 	s.data.discovered[brew.recipeId] = true
 	questProgress(player, "brew", brew.count)
@@ -428,6 +440,9 @@ local function finishBrew(player, slot)
 			msg = "✨ 새 물약 발견: " .. msg
 		end
 		notify(player, msg, "brew")
+	end
+	if crit then
+		notify(player, "💥 대박 제조! " .. recipe.name .. " x" .. Config.CritBrew.multiplier, "crit")
 	end
 end
 

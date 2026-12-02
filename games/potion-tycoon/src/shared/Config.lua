@@ -133,10 +133,26 @@ Config.Upgrades = {
 		baseCost = 500,
 		growth = 1.6,
 	},
+	{
+		id = "LuckyLadle",
+		name = "행운의 국자",
+		desc = "대박 제조 확률 +3%",
+		maxLevel = 10,
+		baseCost = 1000,
+		growth = 1.75,
+	},
 }
 
 -- 자동 수확 요정 레벨별 수확 간격 (초)
 Config.AutoHarvestIntervals = { 8, 6, 4, 3, 2 }
+
+-- 대박 제조 : 제조가 끝날 때 확률로 물약이 multiplier 배
+Config.CritBrew = {
+	baseChance = 0.08,
+	perLevel = 0.03, -- 행운의 국자 레벨당
+	maxChance = 0.5,
+	multiplier = 2,
+}
 
 ---------------------------------------------------------------------------
 -- 환생 : 코인, 재료, 물약, 업그레이드를 초기화하는 대신 판매가 영구 배수
