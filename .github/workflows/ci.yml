@@ -45,3 +45,21 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash scripts/install-tools.sh
       - run: bash scripts/build.sh
+
+  # Posts (or updates) one short comment on the PR saying which checks failed,
+  # with the last error lines of each. Read this instead of full job logs.
+  report:
+    name: Report
+    if: always() && github.event_name == 'pull_request'
+    needs: [lint, format, test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_ID: ${{ github.run_id }}
+        run: bash scripts/ci-report.sh

@@ -21,6 +21,7 @@ scripts/
   deploy.sh           Open Cloud 로 플레이스 게시
   new-game.sh         _template 에서 새 게임 만들기
 docs/WORKFLOW.md      여러 작업을 병렬로 진행하는 규칙
+CLAUDE.md             기능별 파일 지도, 스레드 담당, 머지 규칙
 ```
 
 ## 로컬 개발
