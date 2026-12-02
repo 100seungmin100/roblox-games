@@ -1,0 +1,4 @@
+# Per-game metadata read by CI / deploy.
+# Deploy looks for repo secrets named <deploy_key>_UNIVERSE_ID and <deploy_key>_PLACE_ID.
+display_name = "Potion Workshop Tycoon"
+deploy_key = "POTION_TYCOON"
