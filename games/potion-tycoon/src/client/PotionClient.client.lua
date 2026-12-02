@@ -95,6 +95,35 @@ local coinLabel = label({
 	Text = "💰 0",
 	Parent = top,
 })
+local coinScale = new("UIScale", { Parent = coinLabel })
+local lastCoins = nil
+
+-- 코인이 늘면 코인 표시가 통통 튀고 "+N" 이 떠오름
+local function coinPop(gain)
+	coinScale.Scale = 1.25
+	TweenService:Create(coinScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local pop = label({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, math.random(-60, 60), 0, 40),
+		Size = UDim2.fromOffset(200, 30),
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = COLORS.gold,
+		TextStrokeTransparency = 0.3,
+		Text = "+" .. Util.formatNumber(gain),
+		ZIndex = 5,
+		Parent = top,
+	})
+	local tw = TweenService:Create(
+		pop,
+		TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = pop.Position + UDim2.fromOffset(0, 70), TextTransparency = 1, TextStrokeTransparency = 1 }
+	)
+	tw:Play()
+	tw.Completed:Connect(function()
+		pop:Destroy()
+	end)
+end
+
 local eventLabel = label({
 	Size = UDim2.new(1, -20, 0, 22),
 	Position = UDim2.fromOffset(10, 46),
@@ -127,6 +156,8 @@ local KIND_COLORS = {
 	coins = Color3.fromRGB(150, 110, 20),
 	harvest = Color3.fromRGB(40, 110, 60),
 	brew = Color3.fromRGB(90, 60, 150),
+	quest = Color3.fromRGB(40, 120, 150),
+	crit = Color3.fromRGB(200, 120, 20),
 }
 
 local function toast(text, kind)
@@ -525,6 +556,74 @@ function Panels.Shop()
 	end
 end
 
+function Panels.Quests()
+	local t = workspace:GetServerTimeNow()
+	local q = state.quests
+	local today = Util.dayIndex(t)
+	panelTitle.Text = "📜 오늘의 퀘스트"
+	panelSub.Text = "새 퀘스트까지 " .. Util.formatTime((today + 1) * 86400 - t)
+	if not q or q.day ~= today then
+		row("퀘스트를 준비하는 중...", "", nil, COLORS.sub)
+		return
+	end
+	local allClaimed = true
+	for _, id in ipairs(q.ids) do
+		local def = Config.QuestById[id]
+		local done = q.claimed[id]
+		local progress = q.progress[id] or 0
+		local reward = Util.questReward(state, id)
+		allClaimed = allClaimed and done
+		local btn
+		if done then
+			btn = { "받음 ✔", false }
+		else
+			btn = {
+				"+" .. Util.formatNumber(reward),
+				progress >= def.goal,
+				function()
+					act("ClaimQuest", id)
+				end,
+				COLORS.gold,
+			}
+		end
+		row(
+			string.format(def.text, def.goal),
+			"진행: " .. math.min(progress, def.goal) .. " / " .. def.goal,
+			{ btn },
+			done and COLORS.good or COLORS.text
+		)
+	end
+	header("🏆 모두 완료 보너스")
+	if q.bonusClaimed then
+		row("오늘 보너스를 받았어요", "내일 다시 도전!", { { "받음 ✔", false } }, COLORS.good)
+	else
+		row("퀘스트 " .. #q.ids .. "개 보상을 모두 받으면", "큰 보너스 코인을 드려요", {
+			{
+				"+" .. Util.formatNumber(Util.questReward(state, "AllClear")),
+				allClaimed,
+				function()
+					act("ClaimQuest", "AllClear")
+				end,
+				COLORS.accent,
+			},
+		})
+	end
+	local streak = state.loginStreak or 0
+	header("🎁 연속 출석 " .. streak .. "일차 (매일 접속하면 보상이 커져요)")
+	for day = 1, #Config.LoginRewards do
+		local mark = day < streak and "✔ " or (day == streak and "🎁 " or "")
+		if streak > #Config.LoginRewards and day == #Config.LoginRewards then
+			mark = "🎁 "
+		end
+		row(
+			mark .. day .. "일차" .. (day == #Config.LoginRewards and " 이후 매일" or ""),
+			"+" .. Util.formatNumber(Util.loginReward(state, day)) .. " 코인",
+			nil,
+			day <= streak and COLORS.good or COLORS.sub
+		)
+	end
+end
+
 function Panels.Rebirth()
 	local n = state.rebirths or 0
 	local cost = Util.rebirthCost(n)
@@ -583,7 +682,7 @@ end
 local menu = new("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 10, 0.5, 0),
-	Size = UDim2.fromOffset(120, 470),
+	Size = UDim2.fromOffset(120, 530),
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, { new("UIListLayout", { Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center }) })
@@ -593,6 +692,7 @@ local menuItems = {
 	{ "⚗ 제조", "Brew" },
 	{ "🔧 강화", "Upgrades" },
 	{ "🐾 펫", "Pets" },
+	{ "📜 퀘스트", "Quests" },
 	{ "🔁 환생", "Rebirth" },
 	{ "🛒 상점", "Shop" },
 }
@@ -743,11 +843,47 @@ end)
 Remotes:WaitForChild("State").OnClientEvent:Connect(function(s)
 	state = s
 	coinLabel.Text = "💰 " .. Util.formatNumber(s.coins)
+	if lastCoins and s.coins > lastCoins then
+		coinPop(s.coins - lastCoins)
+	end
+	lastCoins = s.coins
 	render()
 end)
 
+-- 화면 가운데에 크게 튀어나오는 글자 (대박 제조 등)
+local function burst(text, color)
+	local l = label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.32),
+		Size = UDim2.fromOffset(520, 70),
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = color,
+		TextStrokeTransparency = 0,
+		Text = text,
+		ZIndex = 20,
+		Parent = gui,
+	})
+	local sc = new("UIScale", { Scale = 0.3, Parent = l })
+	TweenService:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	task.delay(1.2, function()
+		local tw = TweenService:Create(
+			l,
+			TweenInfo.new(0.5),
+			{ TextTransparency = 1, TextStrokeTransparency = 1, Position = UDim2.fromScale(0.5, 0.26) }
+		)
+		tw:Play()
+		tw.Completed:Wait()
+		l:Destroy()
+	end)
+end
+
 Remotes:WaitForChild("Notify").OnClientEvent:Connect(function(text, kind)
 	toast(text, kind)
+	if kind == "crit" then
+		burst(text, COLORS.gold)
+	elseif kind == "quest" and string.find(text, "퀘스트 완료", 1, true) then
+		burst("📜 퀘스트 완료!", Color3.fromRGB(120, 220, 255))
+	end
 end)
 
 Remotes:WaitForChild("OpenUI").OnClientEvent:Connect(function(name)
@@ -811,7 +947,7 @@ RunService.RenderStepped:Connect(function()
 			.. " · "
 			.. Util.formatTime(rot.endsIn)
 		-- 시간에 따라 바뀌는 숫자(가격, 타이머)를 위해 1초마다 패널 갱신
-		if openPanel == "Pets" or openPanel == "Brew" or openPanel == "Bag" then
+		if openPanel == "Pets" or openPanel == "Brew" or openPanel == "Bag" or openPanel == "Quests" then
 			render()
 		end
 	end

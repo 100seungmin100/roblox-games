@@ -133,10 +133,55 @@ Config.Upgrades = {
 		baseCost = 500,
 		growth = 1.6,
 	},
+	{
+		id = "LuckyLadle",
+		name = "행운의 국자",
+		desc = "대박 제조 확률 +3%",
+		maxLevel = 10,
+		baseCost = 1000,
+		growth = 1.75,
+	},
 }
 
 -- 자동 수확 요정 레벨별 수확 간격 (초)
 Config.AutoHarvestIntervals = { 8, 6, 4, 3, 2 }
+
+-- 대박 제조 : 제조가 끝날 때 확률로 물약이 multiplier 배
+Config.CritBrew = {
+	baseChance = 0.08,
+	perLevel = 0.03, -- 행운의 국자 레벨당
+	maxChance = 0.5,
+	multiplier = 2,
+}
+
+---------------------------------------------------------------------------
+-- 환생 : 코인, 재료, 물약, 업그레이드를 초기화하는 대신 판매가 영구 배수
+-- 펫, 발견한 물약, 총 수익(랭킹)은 그대로 유지
+---------------------------------------------------------------------------
+Config.Rebirth = {
+	baseCost = 150000, -- 첫 환생에 필요한 코인
+	growth = 3, -- 환생할 때마다 비용 배수
+	bonusPerRebirth = 0.5, -- 환생 1회당 판매가 +50%
+	startCoins = 100, -- 환생 직후 받는 코인 (첫 업그레이드를 바로 살 수 있게)
+}
+
+---------------------------------------------------------------------------
+-- 일일 퀘스트와 출석 보상 (하루 = UTC 0시 기준, 한국 시간 오전 9시)
+-- reward 는 "보상 단위" 배수. 보상 단위 = 지금 만들 수 있는 가장 비싼 물약 값 (Util.rewardUnit)
+---------------------------------------------------------------------------
+Config.DailyQuestCount = 3
+Config.QuestRewardMin = 50 -- 보상 단위 최소값 (게임 초반)
+Config.Quests = {
+	{ id = "Harvest", kind = "harvest", goal = 80, text = "재료 %d개 수확하기", reward = 6 },
+	{ id = "Brew", kind = "brew", goal = 25, text = "물약 %d개 만들기", reward = 8 },
+	{ id = "Sell", kind = "sell", goal = 30, text = "물약 %d개 판매하기", reward = 8 },
+	{ id = "Upgrade", kind = "upgrade", goal = 3, text = "업그레이드 %d번 하기", reward = 6 },
+	{ id = "Hatch", kind = "hatch", goal = 2, text = "알 %d개 부화시키기", reward = 6 },
+}
+-- 오늘의 퀘스트를 모두 받으면 추가 보너스
+Config.QuestAllClearReward = 12
+-- 연속 출석 N일차 보상 (7일 이후는 마지막 값 반복)
+Config.LoginRewards = { 3, 4, 5, 6, 8, 10, 15 }
 
 ---------------------------------------------------------------------------
 -- 환생 : 코인, 재료, 물약, 업그레이드를 초기화하는 대신 판매가 영구 배수
@@ -297,6 +342,10 @@ for _, e in ipairs(Config.Eggs) do
 end
 for _, e in ipairs(Config.LimitedEggs) do
 	Config.EggById[e.id] = e
+end
+Config.QuestById = {}
+for _, q in ipairs(Config.Quests) do
+	Config.QuestById[q.id] = q
 end
 Config.PassByKey = {}
 for _, p in ipairs(Config.GamePasses) do

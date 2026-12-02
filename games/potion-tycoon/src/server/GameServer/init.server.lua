@@ -125,8 +125,9 @@ local function updateOverhead(player)
 	if not gui then
 		gui = Instance.new("BillboardGui")
 		gui.Name = "PotionTitle"
-		gui.Size = UDim2.fromOffset(200, 40)
-		gui.StudsOffset = Vector3.new(0, 2.6, 0)
+		-- 스터드 단위 크기 : 멀어지면 같이 작아져서 먼 곳에서 화면을 가리지 않음
+		gui.Size = UDim2.fromScale(6, 1.1)
+		gui.StudsOffset = Vector3.new(0, 2.4, 0)
 		gui.MaxDistance = 80
 		local l = Instance.new("TextLabel")
 		l.Name = "Label"
@@ -269,6 +270,8 @@ local function snapshot(s)
 		luckUntil = d.luckUntil,
 		discovered = d.discovered,
 		rebirths = Util.rebirths(d),
+		quests = d.quests,
+		loginStreak = d.loginStreak,
 		brews = brews,
 		passes = s.passes,
 		canSave = s.canSave,
@@ -293,6 +296,70 @@ local function addCoins(s, amount)
 	s.data.totalEarned = s.data.totalEarned + amount
 end
 
+---------------------------------------------------------------------------
+-- 일일 퀘스트 / 출석
+---------------------------------------------------------------------------
+local function ensureQuests(player, s)
+	local day = Util.dayIndex(now())
+	local q = s.data.quests
+	if q.day ~= day then
+		s.data.quests = {
+			day = day,
+			ids = Util.dailyQuests(day, player.UserId),
+			progress = {},
+			claimed = {},
+			bonusClaimed = false,
+		}
+		markDirty(player)
+	end
+	return s.data.quests
+end
+
+local function questProgress(player, kind, n)
+	local s = sessions[player]
+	if not s or n <= 0 then
+		return
+	end
+	local q = ensureQuests(player, s)
+	for _, id in ipairs(q.ids) do
+		local def = Config.QuestById[id]
+		if def and def.kind == kind and not q.claimed[id] then
+			local before = q.progress[id] or 0
+			local after = math.min(def.goal, before + n)
+			q.progress[id] = after
+			if before < def.goal and after >= def.goal then
+				notify(
+					player,
+					"📜 퀘스트 완료! " .. string.format(def.text, def.goal) .. " · 보상을 받으세요",
+					"quest"
+				)
+			end
+		end
+	end
+	markDirty(player)
+end
+
+local function checkLogin(player, s)
+	local today = Util.dayIndex(now())
+	if s.data.lastLoginDay == today then
+		return
+	end
+	local streak = Util.nextLoginStreak(s.data.lastLoginDay, s.data.loginStreak, today)
+	s.data.loginStreak = streak
+	s.data.lastLoginDay = today
+	local reward = Util.loginReward(s.data, streak)
+	addCoins(s, reward)
+	markDirty(player)
+	updateLeaderstats(player)
+	task.delay(3, function()
+		notify(
+			player,
+			"🎁 출석 " .. streak .. "일차 보상! +" .. Util.formatNumber(reward) .. " 코인",
+			"quest"
+		)
+	end)
+end
+
 local function sellAll(player, silent)
 	local s = sessions[player]
 	if not s then
@@ -312,6 +379,7 @@ local function sellAll(player, silent)
 	end
 	addCoins(s, total)
 	s.data.potionsSold = s.data.potionsSold + count
+	questProgress(player, "sell", count)
 	markDirty(player)
 	updateLeaderstats(player)
 	updateOverhead(player)
@@ -332,11 +400,14 @@ local function harvest(player, ingId, isAuto)
 	end
 	local amount = Util.harvestAmount(s.data, now())
 	s.data.ingredients[ingId] = (s.data.ingredients[ingId] or 0) + amount
+	questProgress(player, "harvest", amount)
 	markDirty(player)
 	if not isAuto then
 		notify(player, "+" .. amount .. " " .. ing.name, "harvest")
 	end
 end
+
+local critRng = Random.new()
 
 local function finishBrew(player, slot)
 	local s = sessions[player]
@@ -346,9 +417,19 @@ local function finishBrew(player, slot)
 	end
 	s.brews[slot] = nil
 	local recipe = Config.RecipeById[brew.recipeId]
-	s.data.potions[brew.recipeId] = (s.data.potions[brew.recipeId] or 0) + brew.count
+	local count, crit = Util.critBrewCount(s.data, brew.count, critRng:NextNumber())
+	brew.count = count
+	s.data.potions[brew.recipeId] = (s.data.potions[brew.recipeId] or 0) + count
+	if crit and s.plot then
+		local c = s.plot.cauldrons[slot]
+		if c and c.emitter then
+			c.emitter.Color = ColorSequence.new(Color3.fromRGB(255, 215, 80))
+			c.emitter:Emit(60)
+		end
+	end
 	local firstTime = not s.data.discovered[brew.recipeId]
 	s.data.discovered[brew.recipeId] = true
+	questProgress(player, "brew", brew.count)
 	markDirty(player)
 	refreshPlot(player)
 	if s.passes.AutoSell then
@@ -359,6 +440,9 @@ local function finishBrew(player, slot)
 			msg = "✨ 새 물약 발견: " .. msg
 		end
 		notify(player, msg, "brew")
+	end
+	if crit then
+		notify(player, "💥 대박 제조! " .. recipe.name .. " x" .. Config.CritBrew.multiplier, "crit")
 	end
 end
 
@@ -412,6 +496,7 @@ function Actions.Upgrade(player, s, upgradeId)
 	end
 	s.data.coins = s.data.coins - cost
 	s.data.upgrades[upgradeId] = lvl + 1
+	questProgress(player, "upgrade", 1)
 	refreshPlot(player)
 	updateLeaderstats(player)
 	return true, u.name .. " Lv." .. (lvl + 1) .. " 달성!"
@@ -438,6 +523,38 @@ function Actions.Rebirth(player, s)
 	)
 	return true,
 		"🔁 환생 완료! 이제 모든 물약이 x" .. Util.rebirthMultiplier(s.data) .. " 가격에 팔립니다"
+end
+
+function Actions.ClaimQuest(player, s, questId)
+	local q = ensureQuests(player, s)
+	if questId == "AllClear" then
+		if q.bonusClaimed then
+			return false, "이미 받은 보너스입니다"
+		end
+		for _, id in ipairs(q.ids) do
+			if not q.claimed[id] then
+				return false, "오늘의 퀘스트를 모두 완료해야 합니다"
+			end
+		end
+		q.bonusClaimed = true
+	else
+		local def = Config.QuestById[questId]
+		if not def or not table.find(q.ids, questId) then
+			return false, "오늘의 퀘스트가 아닙니다"
+		end
+		if q.claimed[questId] then
+			return false, "이미 받은 보상입니다"
+		end
+		if (q.progress[questId] or 0) < def.goal then
+			return false, "아직 완료하지 않았습니다"
+		end
+		q.claimed[questId] = true
+	end
+	local reward = Util.questReward(s.data, questId)
+	addCoins(s, reward)
+	updateLeaderstats(player)
+	updateOverhead(player)
+	return true, "📜 퀘스트 보상 +" .. Util.formatNumber(reward) .. " 코인"
 end
 
 local function rollPet(egg, lucky)
@@ -488,6 +605,7 @@ function Actions.HatchEgg(player, s, eggId)
 	local def = Config.Pets[petId]
 	local rar = Config.Rarities[def.rarity]
 	HatchEvent:FireClient(player, petId)
+	questProgress(player, "hatch", 1)
 	if rar.order >= Config.AnnounceRarityOrder then
 		AnnounceEvent:FireAllClients(
 			player.DisplayName .. " 님이 " .. rar.name .. " 펫 [" .. def.name .. "] 을(를) 부화시켰습니다!",
@@ -829,6 +947,8 @@ local function onPlayerAdded(player)
 		refreshPlot(player)
 	end
 	updateLeaderstats(player)
+	ensureQuests(player, s)
+	checkLogin(player, s)
 	if not canSave then
 		notify(
 			player,
@@ -969,8 +1089,11 @@ end)
 task.spawn(function()
 	while true do
 		refreshRotation()
-		for _, s in pairs(sessions) do
+		for player, s in pairs(sessions) do
 			updateCauldronLabels(s)
+			-- 플레이 중에 날짜가 바뀌면 퀘스트와 출석 갱신
+			ensureQuests(player, s)
+			checkLogin(player, s)
 		end
 		task.wait(1)
 	end

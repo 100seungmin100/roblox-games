@@ -84,6 +84,20 @@ function Util.brewableCount(data, recipe)
 	return count
 end
 
+-- 대박 제조 확률 (0 ~ maxChance)
+function Util.critChance(data)
+	local c = Config.CritBrew
+	return math.min(c.maxChance, c.baseChance + c.perLevel * Util.level(data, "LuckyLadle"))
+end
+
+-- roll 은 0 이상 1 미만의 난수. 대박이면 늘어난 개수, 아니면 원래 개수와 false
+function Util.critBrewCount(data, count, roll)
+	if roll < Util.critChance(data) then
+		return count * Config.CritBrew.multiplier, true
+	end
+	return count, false
+end
+
 function Util.brewTime(data, recipe, passes)
 	local t = recipe.time * (1 - 0.06 * Util.level(data, "BrewSpeed"))
 	if passes and passes.FastBrew then
@@ -174,6 +188,66 @@ function Util.applyRebirth(data)
 		data.upgrades[u.id] = 0
 	end
 	return data
+end
+
+-- 일일 퀘스트 / 출석 ------------------------------------------------------
+function Util.dayIndex(now)
+	return math.floor(now / 86400)
+end
+
+-- 그날 그 플레이어의 퀘스트 id 목록 (같은 날이면 몇 번 불러도 같음)
+function Util.dailyQuests(day, userId)
+	local seed = (day * 7919 + (userId or 0) * 104729) % 2147483647
+	local pool = {}
+	for _, q in ipairs(Config.Quests) do
+		table.insert(pool, q.id)
+	end
+	local picked = {}
+	for _ = 1, math.min(Config.DailyQuestCount, #pool) do
+		seed = (seed * 48271) % 2147483647
+		local i = (seed % #pool) + 1
+		table.insert(picked, table.remove(pool, i))
+	end
+	return picked
+end
+
+-- 보상 단위 : 열린 물약 중 가장 비싼 기본가 x 가게 홍보 x 환생 배수
+function Util.rewardUnit(data)
+	local best = 0
+	for _, r in ipairs(Config.Recipes) do
+		if Util.recipeUnlocked(data, r) and r.value > best then
+			best = r.value
+		end
+	end
+	best = best * (1 + 0.1 * Util.level(data, "SellBonus")) * Util.rebirthMultiplier(data)
+	return math.max(Config.QuestRewardMin, best)
+end
+
+function Util.questReward(data, questId)
+	local mult
+	if questId == "AllClear" then
+		mult = Config.QuestAllClearReward
+	else
+		local q = Config.QuestById[questId]
+		mult = q and q.reward or 0
+	end
+	return math.floor(Util.rewardUnit(data) * mult)
+end
+
+-- 오늘 접속했을 때의 연속 출석 일수
+function Util.nextLoginStreak(lastDay, streak, today)
+	if lastDay == today then
+		return streak
+	elseif lastDay == today - 1 then
+		return streak + 1
+	end
+	return 1
+end
+
+function Util.loginReward(data, streak)
+	local list = Config.LoginRewards
+	local mult = list[math.clamp(streak, 1, #list)]
+	return math.floor(Util.rewardUnit(data) * mult)
 end
 
 function Util.sellPrice(data, recipeId, now, passes)
