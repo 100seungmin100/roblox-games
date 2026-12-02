@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Writes a short CI result comment on the PR (one comment, updated in place).
-# Env: GH_TOKEN, GITHUB_REPOSITORY, PR, RUN_ID
+# Env: GH_TOKEN, GITHUB_REPOSITORY, HEAD_SHA, RUN_ID
 set -euo pipefail
+
+PR=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" | jq -r '[.[] | select(.state == "open")][0].number // empty')
+if [ -z "$PR" ]; then
+	echo "No open PR for $HEAD_SHA yet; skipping comment."
+	exit 0
+fi
 
 marker="<!-- ci-summary -->"
 jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100")
