@@ -38,6 +38,9 @@ function DataManager.defaultData()
 		receipts = {},
 		discovered = {},
 		rebirths = 0,
+		quests = { day = -1, ids = {}, progress = {}, claimed = {}, bonusClaimed = false },
+		loginStreak = 0,
+		lastLoginDay = -1,
 	}
 	for _, ing in ipairs(Config.Ingredients) do
 		data.ingredients[ing.id] = 0
