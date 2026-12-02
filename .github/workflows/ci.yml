@@ -64,3 +64,24 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_ID: ${{ github.run_id }}
         run: bash scripts/ci-report.sh
+
+  # Merges the PR right here once the four checks pass, if it has the
+  # `automerge` label. Doing it inside CI avoids depending on separate
+  # workflow_run / labeled events, which GitHub can deliver late.
+  # automerge.yml still covers a label added after CI already passed.
+  automerge:
+    name: Automerge
+    if: github.ref != 'refs/heads/main' && github.event_name != 'push'
+    needs: [lint, format, test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/automerge.sh

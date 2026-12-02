@@ -9,7 +9,7 @@ prs=$(gh api "repos/$repo/commits/$HEAD_SHA/pulls" | jq -r '.[] | select(.state 
 
 # All CI checks for this commit must be complete and successful (Report may be skipped).
 checks=$(gh api "repos/$repo/commits/$HEAD_SHA/check-runs?per_page=100")
-names=$(echo "$checks" | jq -r '[.check_runs[] | select(.name != "Report" and .name != "merge")]')
+names=$(echo "$checks" | jq -r '[.check_runs[] | select(.name != "Report" and .name != "merge" and .name != "Automerge")]')
 total=$(echo "$names" | jq 'length')
 good=$(echo "$names" | jq '[.[] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "skipped"))] | length')
 if [ "$total" -lt 4 ] || [ "$good" -ne "$total" ]; then
@@ -32,8 +32,11 @@ for pr in $prs; do
 		continue
 	fi
 	title=$(echo "$info" | jq -r .title)
-	gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$HEAD_SHA" \
-		-f commit_title="$title (#$pr)" >/dev/null
+	if ! gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$HEAD_SHA" \
+		-f commit_title="$title (#$pr)" >/dev/null; then
+		echo "Could not merge #$pr (already merged, conflict, or main moved)"
+		continue
+	fi
 	echo "Merged #$pr"
 	merged=1
 	# Delete the branch if it lives in this repo.
