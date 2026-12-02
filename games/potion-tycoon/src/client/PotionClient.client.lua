@@ -127,6 +127,7 @@ local KIND_COLORS = {
 	coins = Color3.fromRGB(150, 110, 20),
 	harvest = Color3.fromRGB(40, 110, 60),
 	brew = Color3.fromRGB(90, 60, 150),
+	quest = Color3.fromRGB(40, 120, 150),
 }
 
 local function toast(text, kind)
@@ -525,6 +526,74 @@ function Panels.Shop()
 	end
 end
 
+function Panels.Quests()
+	local t = workspace:GetServerTimeNow()
+	local q = state.quests
+	local today = Util.dayIndex(t)
+	panelTitle.Text = "📜 오늘의 퀘스트"
+	panelSub.Text = "새 퀘스트까지 " .. Util.formatTime((today + 1) * 86400 - t)
+	if not q or q.day ~= today then
+		row("퀘스트를 준비하는 중...", "", nil, COLORS.sub)
+		return
+	end
+	local allClaimed = true
+	for _, id in ipairs(q.ids) do
+		local def = Config.QuestById[id]
+		local done = q.claimed[id]
+		local progress = q.progress[id] or 0
+		local reward = Util.questReward(state, id)
+		allClaimed = allClaimed and done
+		local btn
+		if done then
+			btn = { "받음 ✔", false }
+		else
+			btn = {
+				"+" .. Util.formatNumber(reward),
+				progress >= def.goal,
+				function()
+					act("ClaimQuest", id)
+				end,
+				COLORS.gold,
+			}
+		end
+		row(
+			string.format(def.text, def.goal),
+			"진행: " .. math.min(progress, def.goal) .. " / " .. def.goal,
+			{ btn },
+			done and COLORS.good or COLORS.text
+		)
+	end
+	header("🏆 모두 완료 보너스")
+	if q.bonusClaimed then
+		row("오늘 보너스를 받았어요", "내일 다시 도전!", { { "받음 ✔", false } }, COLORS.good)
+	else
+		row("퀘스트 " .. #q.ids .. "개 보상을 모두 받으면", "큰 보너스 코인을 드려요", {
+			{
+				"+" .. Util.formatNumber(Util.questReward(state, "AllClear")),
+				allClaimed,
+				function()
+					act("ClaimQuest", "AllClear")
+				end,
+				COLORS.accent,
+			},
+		})
+	end
+	local streak = state.loginStreak or 0
+	header("🎁 연속 출석 " .. streak .. "일차 (매일 접속하면 보상이 커져요)")
+	for day = 1, #Config.LoginRewards do
+		local mark = day < streak and "✔ " or (day == streak and "🎁 " or "")
+		if streak > #Config.LoginRewards and day == #Config.LoginRewards then
+			mark = "🎁 "
+		end
+		row(
+			mark .. day .. "일차" .. (day == #Config.LoginRewards and " 이후 매일" or ""),
+			"+" .. Util.formatNumber(Util.loginReward(state, day)) .. " 코인",
+			nil,
+			day <= streak and COLORS.good or COLORS.sub
+		)
+	end
+end
+
 function Panels.Rebirth()
 	local n = state.rebirths or 0
 	local cost = Util.rebirthCost(n)
@@ -583,7 +652,7 @@ end
 local menu = new("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 10, 0.5, 0),
-	Size = UDim2.fromOffset(120, 470),
+	Size = UDim2.fromOffset(120, 530),
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, { new("UIListLayout", { Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center }) })
@@ -593,6 +662,7 @@ local menuItems = {
 	{ "⚗ 제조", "Brew" },
 	{ "🔧 강화", "Upgrades" },
 	{ "🐾 펫", "Pets" },
+	{ "📜 퀘스트", "Quests" },
 	{ "🔁 환생", "Rebirth" },
 	{ "🛒 상점", "Shop" },
 }
@@ -811,7 +881,7 @@ RunService.RenderStepped:Connect(function()
 			.. " · "
 			.. Util.formatTime(rot.endsIn)
 		-- 시간에 따라 바뀌는 숫자(가격, 타이머)를 위해 1초마다 패널 갱신
-		if openPanel == "Pets" or openPanel == "Brew" or openPanel == "Bag" then
+		if openPanel == "Pets" or openPanel == "Brew" or openPanel == "Bag" or openPanel == "Quests" then
 			render()
 		end
 	end

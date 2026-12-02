@@ -150,6 +150,24 @@ Config.Rebirth = {
 }
 
 ---------------------------------------------------------------------------
+-- 일일 퀘스트와 출석 보상 (하루 = UTC 0시 기준, 한국 시간 오전 9시)
+-- reward 는 "보상 단위" 배수. 보상 단위 = 지금 만들 수 있는 가장 비싼 물약 값 (Util.rewardUnit)
+---------------------------------------------------------------------------
+Config.DailyQuestCount = 3
+Config.QuestRewardMin = 50 -- 보상 단위 최소값 (게임 초반)
+Config.Quests = {
+	{ id = "Harvest", kind = "harvest", goal = 80, text = "재료 %d개 수확하기", reward = 6 },
+	{ id = "Brew", kind = "brew", goal = 25, text = "물약 %d개 만들기", reward = 8 },
+	{ id = "Sell", kind = "sell", goal = 30, text = "물약 %d개 판매하기", reward = 8 },
+	{ id = "Upgrade", kind = "upgrade", goal = 3, text = "업그레이드 %d번 하기", reward = 6 },
+	{ id = "Hatch", kind = "hatch", goal = 2, text = "알 %d개 부화시키기", reward = 6 },
+}
+-- 오늘의 퀘스트를 모두 받으면 추가 보너스
+Config.QuestAllClearReward = 12
+-- 연속 출석 N일차 보상 (7일 이후는 마지막 값 반복)
+Config.LoginRewards = { 3, 4, 5, 6, 8, 10, 15 }
+
+---------------------------------------------------------------------------
 -- 펫(마법 친구) : mult = 판매가 배수. 장착한 펫의 (mult - 1) 을 모두 더해 적용
 ---------------------------------------------------------------------------
 Config.Rarities = {
@@ -297,6 +315,10 @@ for _, e in ipairs(Config.Eggs) do
 end
 for _, e in ipairs(Config.LimitedEggs) do
 	Config.EggById[e.id] = e
+end
+Config.QuestById = {}
+for _, q in ipairs(Config.Quests) do
+	Config.QuestById[q.id] = q
 end
 Config.PassByKey = {}
 for _, p in ipairs(Config.GamePasses) do
