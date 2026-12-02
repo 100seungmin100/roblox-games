@@ -356,6 +356,17 @@ function MapBuilder.build()
 	Lighting.ClockTime = 15
 	Lighting.Brightness = 2
 
+	-- 편집 모드에서 미리 보기용으로 만들어 둔 맵이 있으면 지우고 새로 만듦
+	-- (실행 중에는 코드가 만든 맵의 부품을 참조해야 하기 때문)
+	local preview = workspace:FindFirstChild("PotionMap")
+	if preview then
+		preview:Destroy()
+	end
+	local oldPets = workspace:FindFirstChild("Pets")
+	if oldPets then
+		oldPets:Destroy()
+	end
+
 	local folder = Instance.new("Folder")
 	folder.Name = "PotionMap"
 	folder.Parent = workspace
