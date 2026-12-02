@@ -54,12 +54,13 @@ jobs:
     needs: [lint, format, test, build]
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       actions: read
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_ID: ${{ github.run_id }}
         run: bash scripts/ci-report.sh
