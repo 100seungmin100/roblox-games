@@ -179,7 +179,7 @@ local function buildPlot(index, folder)
 			table.insert(plants, plant)
 		end
 		local lockGui, lockLabel =
-			billboard(bed, "🔒 " .. ing.name .. "\n정원 확장 필요", UDim2.fromOffset(180, 60), 4)
+			billboard(bed, "🔒 " .. ing.name .. "\n정원 확장 필요", UDim2.fromScale(12, 3.5), 4)
 		local nameGui = billboard(bed, ing.name, UDim2.fromOffset(160, 30), 3.5, ing.color)
 		local pp = prompt(bed, "수확", ing.name)
 		plot.beds[ing.id] =
@@ -226,7 +226,8 @@ local function buildPlot(index, folder)
 		emitter.EmissionDirection = Enum.NormalId.Right -- 실린더가 세워져 있어 Right 가 위쪽
 		emitter.Enabled = false
 		emitter.Parent = liquid
-		local _, label = billboard(body, "가마솥", UDim2.fromOffset(200, 50), 6)
+		-- 크기를 스터드 단위로 지정해 멀리서 봐도 옆 가마솥 이름표와 겹치지 않게 함
+		local _, label = billboard(body, "가마솥", UDim2.fromScale(9, 2.2), 6)
 		local pp = prompt(body, "제조", "가마솥")
 		plot.cauldrons[k] = { body = body, liquid = liquid, fire = fire, emitter = emitter, label = label, prompt = pp }
 	end
