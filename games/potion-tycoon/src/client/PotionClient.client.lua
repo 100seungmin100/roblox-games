@@ -525,6 +525,36 @@ function Panels.Shop()
 	end
 end
 
+function Panels.Rebirth()
+	local n = state.rebirths or 0
+	local cost = Util.rebirthCost(n)
+	local nowMult = Util.rebirthMultiplier(state)
+	local nextMult = Util.rebirthMultiplier({ rebirths = n + 1 })
+	panelTitle.Text = "🔁 환생"
+	panelSub.Text = "지금까지 " .. n .. "번 환생 · 판매가 x" .. nowMult
+	header("환생하면")
+	row("판매가 x" .. nowMult .. " → x" .. nextMult, "모든 물약에 영구 적용됩니다", nil, COLORS.gold)
+	row("유지", "펫, 장착, 발견한 물약, 총 수익(랭킹)", nil, COLORS.good)
+	row(
+		"초기화",
+		"코인, 재료, 물약, 업그레이드, 제조 중인 물약",
+		nil,
+		Color3.fromRGB(255, 130, 130)
+	)
+	header("필요 코인: " .. Util.formatNumber(cost) .. " (보유 " .. Util.formatNumber(state.coins) .. ")")
+	local p = math.clamp(state.coins / cost, 0, 1)
+	row(string.format("진행도 %d%%", math.floor(p * 100)), "코인을 모으면 버튼이 켜져요", {
+		{
+			"환생하기",
+			state.coins >= cost,
+			function()
+				act("Rebirth")
+			end,
+			COLORS.accent,
+		},
+	})
+end
+
 local function render()
 	if not openPanel or not state then
 		return
@@ -553,7 +583,7 @@ end
 local menu = new("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 10, 0.5, 0),
-	Size = UDim2.fromOffset(120, 400),
+	Size = UDim2.fromOffset(120, 470),
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, { new("UIListLayout", { Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center }) })
@@ -563,6 +593,7 @@ local menuItems = {
 	{ "⚗ 제조", "Brew" },
 	{ "🔧 강화", "Upgrades" },
 	{ "🐾 펫", "Pets" },
+	{ "🔁 환생", "Rebirth" },
 	{ "🛒 상점", "Shop" },
 }
 for _, m in ipairs(menuItems) do

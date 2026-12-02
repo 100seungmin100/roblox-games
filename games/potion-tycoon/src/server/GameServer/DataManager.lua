@@ -37,6 +37,7 @@ function DataManager.defaultData()
 		luckUntil = 0,
 		receipts = {},
 		discovered = {},
+		rebirths = 0,
 	}
 	for _, ing in ipairs(Config.Ingredients) do
 		data.ingredients[ing.id] = 0
