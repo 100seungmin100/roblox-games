@@ -140,6 +140,10 @@ local function updateOverhead(player)
 	end
 	local label = gui.Label
 	local prefix = s.passes.VIP and "⭐VIP " or ""
+	local rebirths = Util.rebirths(s.data)
+	if rebirths > 0 then
+		prefix = prefix .. "🔁" .. rebirths .. " "
+	end
 	label.Text = prefix .. "💰 " .. Util.formatNumber(s.data.totalEarned)
 	label.TextColor3 = s.passes.VIP and Color3.fromRGB(255, 215, 80) or Color3.new(1, 1, 1)
 end
@@ -264,6 +268,7 @@ local function snapshot(s)
 		equipped = d.equipped,
 		luckUntil = d.luckUntil,
 		discovered = d.discovered,
+		rebirths = Util.rebirths(d),
 		brews = brews,
 		passes = s.passes,
 		canSave = s.canSave,
@@ -276,6 +281,7 @@ local function updateLeaderstats(player)
 	if s and ls then
 		ls["코인"].Value = math.floor(s.data.coins)
 		ls["판매량"].Value = math.floor(s.data.potionsSold)
+		ls["환생"].Value = Util.rebirths(s.data)
 	end
 end
 
@@ -409,6 +415,29 @@ function Actions.Upgrade(player, s, upgradeId)
 	refreshPlot(player)
 	updateLeaderstats(player)
 	return true, u.name .. " Lv." .. (lvl + 1) .. " 달성!"
+end
+
+function Actions.Rebirth(player, s)
+	local cost = Util.rebirthCost(Util.rebirths(s.data))
+	if s.data.coins < cost then
+		return false, "환생하려면 " .. Util.formatNumber(cost) .. " 코인이 필요합니다"
+	end
+	-- 제조 중인 물약은 사라짐 (환생 화면에서 안내)
+	for k in pairs(s.brews) do
+		s.brews[k] = nil
+	end
+	Util.applyRebirth(s.data)
+	refreshPlot(player)
+	updateCauldronLabels(s)
+	updateLeaderstats(player)
+	updateOverhead(player)
+	local n = s.data.rebirths
+	AnnounceEvent:FireAllClients(
+		player.DisplayName .. " 님이 " .. n .. "번째 환생! 판매가 x" .. Util.rebirthMultiplier(s.data),
+		"Legendary"
+	)
+	return true,
+		"🔁 환생 완료! 이제 모든 물약이 x" .. Util.rebirthMultiplier(s.data) .. " 가격에 팔립니다"
 end
 
 local function rollPet(egg, lucky)
@@ -773,6 +802,9 @@ local function onPlayerAdded(player)
 	local sold = Instance.new("IntValue")
 	sold.Name = "판매량"
 	sold.Parent = ls
+	local reb = Instance.new("IntValue")
+	reb.Name = "환생"
+	reb.Parent = ls
 	ls.Parent = player
 
 	local data, canSave = DataManager.load(player)

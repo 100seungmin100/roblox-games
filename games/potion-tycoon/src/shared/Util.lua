@@ -146,6 +146,36 @@ function Util.petMultiplier(data)
 	return 1 + bonus
 end
 
+-- 환생 ----------------------------------------------------------------------
+function Util.rebirths(data)
+	return (data and data.rebirths) or 0
+end
+
+function Util.rebirthCost(rebirths)
+	local r = Config.Rebirth
+	return math.floor(r.baseCost * (r.growth ^ rebirths))
+end
+
+function Util.rebirthMultiplier(data)
+	return 1 + Config.Rebirth.bonusPerRebirth * Util.rebirths(data)
+end
+
+-- 환생 적용 (data 를 직접 바꿈). 펫, 발견 기록, 총 수익, 영수증은 유지
+function Util.applyRebirth(data)
+	data.rebirths = Util.rebirths(data) + 1
+	data.coins = Config.Rebirth.startCoins
+	for _, ing in ipairs(Config.Ingredients) do
+		data.ingredients[ing.id] = 0
+	end
+	for _, r in ipairs(Config.Recipes) do
+		data.potions[r.id] = 0
+	end
+	for _, u in ipairs(Config.Upgrades) do
+		data.upgrades[u.id] = 0
+	end
+	return data
+end
+
 function Util.sellPrice(data, recipeId, now, passes)
 	local recipe = Config.RecipeById[recipeId]
 	if not recipe then
@@ -154,6 +184,7 @@ function Util.sellPrice(data, recipeId, now, passes)
 	local price = recipe.value
 	price = price * (1 + 0.1 * Util.level(data, "SellBonus"))
 	price = price * Util.petMultiplier(data)
+	price = price * Util.rebirthMultiplier(data)
 	if passes and passes.VIP then
 		price = price * Config.VIPSellMultiplier
 	end
