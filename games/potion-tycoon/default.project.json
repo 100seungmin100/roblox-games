@@ -1,0 +1,17 @@
+{
+  "name": "PotionWorkshopTycoon",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "PotionShared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "GameServer": { "$path": "src/server/GameServer" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "PotionClient": { "$path": "src/client/PotionClient.client.lua" }
+      }
+    }
+  }
+}

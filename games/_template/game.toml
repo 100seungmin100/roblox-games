@@ -1,0 +1,5 @@
+# Per-game metadata read by CI / deploy.
+# Deploy looks for repo secrets named <deploy_key>_UNIVERSE_ID and <deploy_key>_PLACE_ID.
+# Games without those secrets are built but not published.
+display_name = "Template"
+deploy_key = "TEMPLATE"

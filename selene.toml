@@ -1,0 +1,5 @@
+std = "roblox"
+exclude = ["scripts/*"]
+
+[lints]
+shadowing = "allow"

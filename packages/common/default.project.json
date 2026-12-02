@@ -1,0 +1,6 @@
+{
+	"name": "Common",
+	"tree": {
+		"$path": "src"
+	}
+}

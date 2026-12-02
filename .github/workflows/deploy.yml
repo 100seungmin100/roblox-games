@@ -1,0 +1,96 @@
+name: Deploy to test place
+
+# On every push to main, rebuilds the games whose files changed and publishes
+# each one to its test place with the Roblox Open Cloud Place Publishing API.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   ROBLOX_API_KEY            Open Cloud key with universe-places write access
+#   <KEY>_UNIVERSE_ID         per game, <KEY> = deploy_key in games/<game>/game.toml
+#   <KEY>_PLACE_ID            the test place to publish to
+# A game whose id secrets are missing is skipped with a warning.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/**"
+      - "packages/**"
+      - "scripts/**"
+      - "rokit.toml"
+  workflow_dispatch:
+    inputs:
+      game:
+        description: "Game folder under games/ (blank = all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      games: ${{ steps.pick.outputs.games }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          INPUT_GAME: ${{ github.event.inputs.game }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          all=$(ls -d games/*/ | xargs -n1 basename | grep -v '^_' || true)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ -n "$INPUT_GAME" ]; then selected="$INPUT_GAME"; else selected="$all"; fi
+          elif [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE" 2>/dev/null || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            selected="$all"
+          else
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            if echo "$changed" | grep -qE '^(packages/|scripts/|rokit\.toml)'; then
+              selected="$all"
+            else
+              selected=$(echo "$changed" | sed -n 's#^games/\([^/]*\)/.*#\1#p' | sort -u | grep -v '^_' || true)
+            fi
+          fi
+          json=$(printf '%s\n' $selected | jq -R . | jq -sc 'map(select(length > 0))')
+          echo "games=$json" >> "$GITHUB_OUTPUT"
+          echo "Deploying: $json"
+
+  deploy:
+    needs: plan
+    if: needs.plan.outputs.games != '[]'
+    runs-on: ubuntu-latest
+    environment: test
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJson(needs.plan.outputs.games) }}
+    concurrency:
+      group: deploy-${{ matrix.game }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/install-tools.sh
+      - id: meta
+        run: |
+          key=$(sed -n 's/^deploy_key *= *"\(.*\)"/\1/p' "games/${{ matrix.game }}/game.toml")
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
+      - run: bash scripts/build.sh "${{ matrix.game }}"
+      - name: Publish via Open Cloud
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          UNIVERSE_ID: ${{ secrets[format('{0}_UNIVERSE_ID', steps.meta.outputs.key)] }}
+          PLACE_ID: ${{ secrets[format('{0}_PLACE_ID', steps.meta.outputs.key)] }}
+        run: |
+          if [ -z "$ROBLOX_API_KEY" ] || [ -z "$UNIVERSE_ID" ] || [ -z "$PLACE_ID" ]; then
+            echo "::warning::Skipping ${{ matrix.game }}: set ROBLOX_API_KEY, ${{ steps.meta.outputs.key }}_UNIVERSE_ID and ${{ steps.meta.outputs.key }}_PLACE_ID secrets to deploy."
+            exit 0
+          fi
+          bash scripts/deploy.sh "${{ matrix.game }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.game }}-rbxl
+          path: build/${{ matrix.game }}.rbxl
+          retention-days: 14

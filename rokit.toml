@@ -1,0 +1,7 @@
+# Toolchain pinned for local dev (https://github.com/rojo-rbx/rokit) and CI (scripts/install-tools.sh).
+# Bump a version here and CI picks it up.
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"
+selene = "Kampfkarren/selene@0.27.1"
+stylua = "JohnnyMorganz/StyLua@2.0.2"
+lune = "lune-org/lune@0.8.9"

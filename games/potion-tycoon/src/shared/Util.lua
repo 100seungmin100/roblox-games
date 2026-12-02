@@ -1,0 +1,193 @@
+-- 서버와 클라이언트가 똑같이 쓰는 계산 함수 (가격, 시간, 로테이션)
+local Config = require(script.Parent.Config)
+
+local Util = {}
+
+function Util.formatNumber(n)
+	n = math.floor(n or 0)
+	local suffixes = { "", "K", "M", "B", "T", "Qa", "Qi" }
+	local i = 1
+	local v = n
+	while v >= 1000 and i < #suffixes do
+		v = v / 1000
+		i = i + 1
+	end
+	if i == 1 then
+		return tostring(n)
+	end
+	return string.format("%.1f%s", v, suffixes[i])
+end
+
+function Util.formatTime(seconds)
+	seconds = math.max(0, math.floor(seconds))
+	local m = math.floor(seconds / 60)
+	local s = seconds % 60
+	if m >= 60 then
+		return string.format("%d:%02d:%02d", math.floor(m / 60), m % 60, s)
+	end
+	return string.format("%d:%02d", m, s)
+end
+
+function Util.level(data, upgradeId)
+	return (data.upgrades and data.upgrades[upgradeId]) or 0
+end
+
+function Util.gardenTier(data)
+	return 1 + Util.level(data, "GardenTier")
+end
+
+function Util.cauldronCount(data)
+	return 1 + Util.level(data, "Cauldrons")
+end
+
+function Util.batchSize(data)
+	return 1 + Util.level(data, "BatchSize")
+end
+
+function Util.equipSlots(passes)
+	if passes and passes.ExtraPetSlot then
+		return Config.BaseEquipSlots + 1
+	end
+	return Config.BaseEquipSlots
+end
+
+-- 다음 레벨 비용. 최대 레벨이면 nil
+function Util.upgradeCost(upgradeId, currentLevel)
+	local u = Config.UpgradeById[upgradeId]
+	if not u or currentLevel >= u.maxLevel then
+		return nil
+	end
+	if u.costs then
+		return u.costs[currentLevel + 1]
+	end
+	return math.floor(u.baseCost * (u.growth ^ currentLevel))
+end
+
+function Util.recipeUnlocked(data, recipe)
+	local tier = Util.gardenTier(data)
+	for ingId in pairs(recipe.needs) do
+		local ing = Config.IngredientById[ingId]
+		if ing and ing.tier > tier then
+			return false
+		end
+	end
+	return true
+end
+
+-- 지금 재료로 몇 개 만들 수 있는지 (가마솥 크기 한도 적용)
+function Util.brewableCount(data, recipe)
+	local count = Util.batchSize(data)
+	for ingId, need in pairs(recipe.needs) do
+		local have = (data.ingredients and data.ingredients[ingId]) or 0
+		count = math.min(count, math.floor(have / need))
+	end
+	return count
+end
+
+function Util.brewTime(data, recipe, passes)
+	local t = recipe.time * (1 - 0.06 * Util.level(data, "BrewSpeed"))
+	if passes and passes.FastBrew then
+		t = t * 0.5
+	end
+	return math.max(1, t)
+end
+
+function Util.getRotation(now)
+	local idx = math.floor(now / Config.RotationSeconds)
+	local recipe = Config.Recipes[(idx % #Config.Recipes) + 1]
+	local egg = Config.LimitedEggs[(idx % #Config.LimitedEggs) + 1]
+	return {
+		index = idx,
+		featuredRecipe = recipe.id,
+		limitedEgg = egg.id,
+		endsIn = Config.RotationSeconds - (now % Config.RotationSeconds),
+	}
+end
+
+function Util.getEvent(now)
+	local inHour = now % 3600
+	local fullMoon = inHour < Config.FullMoonSeconds
+	local timer
+	if fullMoon then
+		timer = Config.FullMoonSeconds - inHour
+	else
+		timer = 3600 - inHour
+	end
+	local wday = os.date("!*t", math.floor(now)).wday -- 1 = 일요일, 7 = 토요일
+	return {
+		fullMoon = fullMoon,
+		fullMoonTimer = timer,
+		weekend = (wday == 1 or wday == 7),
+	}
+end
+
+function Util.harvestAmount(data, now)
+	local amount = 1 + Util.level(data, "HarvestAmount")
+	if Util.getEvent(now).weekend then
+		amount = amount * Config.WeekendHarvestMultiplier
+	end
+	return amount
+end
+
+function Util.petMultiplier(data)
+	local bonus = 0
+	local equipped = {}
+	for _, uid in ipairs(data.equipped or {}) do
+		equipped[uid] = true
+	end
+	for _, pet in ipairs(data.pets or {}) do
+		if equipped[pet.uid] then
+			local def = Config.Pets[pet.id]
+			if def then
+				bonus = bonus + (def.mult - 1)
+			end
+		end
+	end
+	return 1 + bonus
+end
+
+function Util.sellPrice(data, recipeId, now, passes)
+	local recipe = Config.RecipeById[recipeId]
+	if not recipe then
+		return 0
+	end
+	local price = recipe.value
+	price = price * (1 + 0.1 * Util.level(data, "SellBonus"))
+	price = price * Util.petMultiplier(data)
+	if passes and passes.VIP then
+		price = price * Config.VIPSellMultiplier
+	end
+	if Util.getEvent(now).fullMoon then
+		price = price * Config.FullMoonMultiplier
+	end
+	if Util.getRotation(now).featuredRecipe == recipeId then
+		price = price * Config.FeaturedMultiplier
+	end
+	return math.floor(price)
+end
+
+function Util.needsText(recipe)
+	local parts = {}
+	for _, ing in ipairs(Config.Ingredients) do
+		local n = recipe.needs[ing.id]
+		if n then
+			table.insert(parts, ing.name .. " " .. n)
+		end
+	end
+	return table.concat(parts, ", ")
+end
+
+function Util.eggOddsText(egg)
+	local total = 0
+	for _, p in ipairs(egg.pets) do
+		total = total + p.weight
+	end
+	local parts = {}
+	for _, p in ipairs(egg.pets) do
+		local def = Config.Pets[p.id]
+		table.insert(parts, string.format("%s %g%%", def.name, math.floor(p.weight / total * 1000 + 0.5) / 10))
+	end
+	return table.concat(parts, " · ")
+end
+
+return Util

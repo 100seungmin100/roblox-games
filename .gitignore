@@ -1,0 +1,10 @@
+build/
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+sourcemap.json
+roblox.yml
+roblox.toml
+.DS_Store
+.tools/
