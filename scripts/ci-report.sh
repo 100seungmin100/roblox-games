@@ -15,7 +15,7 @@ failed=$(echo "$jobs" | jq -c '.jobs[] | select(.conclusion == "failure" or .con
 
 if [ -z "$failed" ]; then
 	body="$marker
-✅ CI 통과 (Lint, Format, Test, Build)"
+✅ CI 통과 (바뀐 폴더만 검사: Lint, Format, Test, Build)"
 else
 	body="$marker
 ❌ CI 실패"
@@ -38,7 +38,7 @@ ${tail:-(로그 요약 없음)}
 	done <<< "$failed"
 	body="$body
 
-로컬 재현: \`selene .\` · \`stylua --check .\` (고치기: \`stylua .\`) · \`lune run scripts/test\` · \`scripts/build.sh\`"
+로컬 재현: \`bash scripts/check.sh <폴더...>\` (포맷 고치기: \`stylua .\`)"
 fi
 
 existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \

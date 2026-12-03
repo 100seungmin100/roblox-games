@@ -58,7 +58,7 @@
 
 ## CI와 머지
 
-- CI 체크 4개: Lint (Selene), Format (StyLua), Test (Lune), Build (Rojo). 실패하면 PR에 **실패 요약 댓글**이 달리니 그것만 읽고 고친다 (잡 로그 전체는 읽지 않는다).
+- CI는 PR에서 바뀐 폴더만 검사한다 (`scripts/ci-plan.sh`가 고름, 문서만 바뀌면 건너뜀). 체크 `Plan` + `Check` 한 잡에서 Selene → StyLua → Lune → Rojo. 로컬도 `bash scripts/check.sh <폴더...>`. 실패하면 PR에 **실패 요약 댓글**이 달리니 그것만 읽고 고친다 (잡 로그 전체는 읽지 않는다).
 - PR을 만들자마자 `automerge` 라벨을 붙인다:
   `gh api repos/100seungmin100/roblox-games/issues/<번호>/labels -f 'labels[]=automerge'`
   CI가 통과하면 자동으로 스쿼시 머지되고 테스트 플레이스 배포가 시작된다. 기다리지 말고 다음 기능으로 간다.
