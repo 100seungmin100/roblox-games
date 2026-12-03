@@ -7,12 +7,13 @@ repo="$GITHUB_REPOSITORY"
 prs=$(gh api "repos/$repo/commits/$HEAD_SHA/pulls" | jq -r '.[] | select(.state == "open") | .number')
 [ -n "$prs" ] || { echo "No open PR for $HEAD_SHA"; exit 0; }
 
-# All CI checks for this commit must be complete and successful (Report may be skipped).
+# All CI checks for this commit must be complete and successful (Check is skipped on docs-only PRs).
 checks=$(gh api "repos/$repo/commits/$HEAD_SHA/check-runs?per_page=100")
 names=$(echo "$checks" | jq -r '[.check_runs[] | select(.name != "Report" and .name != "merge" and .name != "Automerge")]')
 total=$(echo "$names" | jq 'length')
 good=$(echo "$names" | jq '[.[] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "skipped"))] | length')
-if [ "$total" -lt 4 ] || [ "$good" -ne "$total" ]; then
+has_plan=$(echo "$names" | jq '[.[] | select(.name == "Plan")] | length')
+if [ "$has_plan" -lt 1 ] || [ "$good" -ne "$total" ]; then
 	echo "CI not green yet ($good/$total)"; exit 0
 fi
 

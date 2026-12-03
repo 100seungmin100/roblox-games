@@ -1,9 +1,10 @@
 name: CI
 
+# Checks only the folders a PR changed (scripts/ci-plan.sh decides which),
+# in one job so the tools are installed once. Docs-only PRs skip the check.
+# main is not re-checked on push: PRs were already checked, deploy.yml deploys.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -14,44 +15,46 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    name: Lint (Selene)
+  plan:
+    name: Plan
     runs-on: ubuntu-latest
+    outputs:
+      dirs: ${{ steps.pick.outputs.dirs }}
     steps:
       - uses: actions/checkout@v4
-      - run: bash scripts/install-tools.sh
-      - run: selene .
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            dirs=$(bash scripts/ci-plan.sh "$BASE_SHA" HEAD | tr '\n' ' ' | sed 's/ *$//')
+          else
+            dirs=$(bash scripts/ci-plan.sh --all | tr '\n' ' ' | sed 's/ *$//')
+          fi
+          echo "dirs=$dirs" >> "$GITHUB_OUTPUT"
+          echo "Checking: ${dirs:-(nothing, skipping)}"
 
-  format:
-    name: Format (StyLua)
+  check:
+    name: Check
+    needs: plan
+    if: needs.plan.outputs.dirs != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: bash scripts/install-tools.sh
-      - run: stylua --check .
-
-  test:
-    name: Test (Lune)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash scripts/install-tools.sh
-      - run: lune run scripts/test
-
-  build:
-    name: Build (Rojo)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash scripts/install-tools.sh
-      - run: bash scripts/build.sh
+      - name: selene, stylua, lune, rojo on changed folders
+        env:
+          DIRS: ${{ needs.plan.outputs.dirs }}
+        run: bash scripts/check.sh $DIRS
 
   # Posts (or updates) one short comment on the PR saying which checks failed,
   # with the last error lines of each. Read this instead of full job logs.
   report:
     name: Report
     if: always() && github.event_name == 'pull_request'
-    needs: [lint, format, test, build]
+    needs: [plan, check]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -65,14 +68,18 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: bash scripts/ci-report.sh
 
-  # Merges the PR right here once the four checks pass, if it has the
+  # Merges the PR right here once Plan and Check pass, if it has the
   # `automerge` label. Doing it inside CI avoids depending on separate
   # workflow_run / labeled events, which GitHub can deliver late.
   # automerge.yml still covers a label added after CI already passed.
   automerge:
     name: Automerge
-    if: github.ref != 'refs/heads/main' && github.event_name != 'push'
-    needs: [lint, format, test, build]
+    # Check is skipped on docs-only PRs; those still merge.
+    if: >-
+      always() && github.event_name == 'pull_request'
+      && needs.plan.result == 'success'
+      && (needs.check.result == 'success' || needs.check.result == 'skipped')
+    needs: [plan, check]
     runs-on: ubuntu-latest
     permissions:
       contents: write

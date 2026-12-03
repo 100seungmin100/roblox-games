@@ -36,7 +36,7 @@ scripts/build.sh potion-tycoon         # build/potion-tycoon.rbxl 생성
 
 ## CI (`.github/workflows/ci.yml`)
 
-모든 PR과 `main` 푸시에서 네 가지 체크가 돕니다: **Lint (Selene)**, **Format (StyLua)**, **Test (Lune)**, **Build (Rojo)**.
+PR마다 바뀐 폴더만 검사합니다. `scripts/ci-plan.sh`가 `games/<id>`, `packages/<p>` 중 바뀐 것을 고르고 (`packages/common`, `scripts`, 도구 설정, 워크플로가 바뀌면 전부, 문서만 바뀌면 건너뜀), **Check** 잡 하나가 그 폴더에 Selene → StyLua → Lune → Rojo를 돌립니다. 로컬에서는 `bash scripts/check.sh games/<id>`. `main` 푸시에서는 다시 검사하지 않고 배포만 합니다.
 
 테스트는 Roblox 밖(Lune)에서 돌기 때문에 순수 로직만 검사합니다. 러너가 `default.project.json`을 읽어 가상 `game` 트리를 만들어 주므로, 테스트에서도 게임 코드와 똑같이 `require(game.ReplicatedStorage.Shared.Logic.Wallet)` 처럼 불러옵니다. `Color3`, `Vector3`, `UDim2`, `Enum` 같은 값 타입은 간단한 대체물이 있어서 설정(Data) 모듈도 불러올 수 있습니다. `Instance.new`, 서비스 이벤트 등은 없으니 테스트할 로직은 `src/shared/Logic`처럼 순수 모듈로 분리하세요.
 
