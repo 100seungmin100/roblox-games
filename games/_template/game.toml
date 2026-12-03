@@ -1,5 +1,7 @@
-# Per-game metadata read by CI / deploy.
-# Deploy looks for repo secrets named <deploy_key>_UNIVERSE_ID and <deploy_key>_PLACE_ID.
-# Games without those secrets are built but not published.
+# Per-game metadata read by scripts/deploy.sh.
+# Fill universe_id / place_id after publishing the game once from Studio
+# (Creator Dashboard: the numbers in .../experiences/<universe_id>/ and .../places/<place_id>/).
 display_name = "Template"
 deploy_key = "TEMPLATE"
+universe_id = ""
+place_id = ""

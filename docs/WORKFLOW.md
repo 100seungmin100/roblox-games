@@ -22,8 +22,7 @@
 
 - 브랜치 이름: `<게임>/<영역>/<짧은-설명>` 예) `potion-tycoon/ui/shop-panel`, `common/format-time`
 - PR 하나에는 한 영역, 한 기능만 담습니다.
-- CI 네 가지(Lint, Format, Test, Build)가 모두 초록이어야 머지합니다. PR에 `automerge` 라벨을 붙이면 통과 즉시 자동 머지됩니다 (워크플로 파일을 바꾼 PR 제외).
-- CI가 실패하면 PR에 실패 요약 댓글이 달립니다.
+- 머지 전에 `scripts/check.sh`가 통과해야 합니다 (GitHub Actions는 꺼져 있음). 통과하면 PR을 직접 머지합니다.
 - `main` 최신을 자주 rebase/merge 합니다.
 
 ## 3. 데이터와 로직 분리

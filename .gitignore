@@ -8,3 +8,5 @@ roblox.yml
 roblox.toml
 .DS_Store
 .tools/
+.env
+.env.local

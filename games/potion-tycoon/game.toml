@@ -1,4 +1,7 @@
-# Per-game metadata read by CI / deploy.
-# Deploy looks for repo secrets named <deploy_key>_UNIVERSE_ID and <deploy_key>_PLACE_ID.
+# Per-game metadata read by scripts/deploy.sh.
+# The ids are public (they appear in game URLs). The API key is NOT stored here:
+# it goes in .env.local at the repo root.
 display_name = "Potion Workshop Tycoon"
 deploy_key = "POTION_TYCOON"
+universe_id = "10780513493"
+place_id = "81590850488840"

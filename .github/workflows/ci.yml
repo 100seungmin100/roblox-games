@@ -1,9 +1,9 @@
 name: CI
 
+# GitHub Actions minutes are used up, so CI never runs by itself.
+# Checks run locally with `scripts/check.sh`. Start this by hand from the
+# Actions tab only if you want a cloud run.
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -46,42 +46,3 @@ jobs:
       - run: bash scripts/install-tools.sh
       - run: bash scripts/build.sh
 
-  # Posts (or updates) one short comment on the PR saying which checks failed,
-  # with the last error lines of each. Read this instead of full job logs.
-  report:
-    name: Report
-    if: always() && github.event_name == 'pull_request'
-    needs: [lint, format, test, build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v4
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          RUN_ID: ${{ github.run_id }}
-        run: bash scripts/ci-report.sh
-
-  # Merges the PR right here once the four checks pass, if it has the
-  # `automerge` label. Doing it inside CI avoids depending on separate
-  # workflow_run / labeled events, which GitHub can deliver late.
-  # automerge.yml still covers a label added after CI already passed.
-  automerge:
-    name: Automerge
-    if: github.ref != 'refs/heads/main' && github.event_name != 'push'
-    needs: [lint, format, test, build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-      actions: write
-      checks: read
-    steps:
-      - uses: actions/checkout@v4
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: bash scripts/automerge.sh

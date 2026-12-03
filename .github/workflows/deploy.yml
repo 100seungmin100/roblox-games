@@ -1,7 +1,7 @@
 name: Deploy to test place
 
-# On every push to main, rebuilds the games whose files changed and publishes
-# each one to its test place with the Roblox Open Cloud Place Publishing API.
+# Rebuilds games and publishes each one to its test place with the Roblox
+# Open Cloud Place Publishing API.
 #
 # Secrets (Settings > Secrets and variables > Actions):
 #   ROBLOX_API_KEY            Open Cloud key with universe-places write access
@@ -9,14 +9,9 @@ name: Deploy to test place
 #   <KEY>_PLACE_ID            the test place to publish to
 # A game whose id secrets are missing is skipped with a warning.
 
+# Never runs by itself (Actions minutes are used up). Deploy locally with
+# scripts/deploy.sh, or start this by hand from the Actions tab.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "games/**"
-      - "packages/**"
-      - "scripts/**"
-      - "rokit.toml"
   workflow_dispatch:
     inputs:
       game:
